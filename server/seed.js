@@ -21,8 +21,8 @@ async function seed() {
   await Setting.updateOne({ key: 'default' }, { ...settings, key: 'default' }, { upsert: true });
 
   const products = JSON.parse(fs.readFileSync(path.join(dataDir, 'products.json'), 'utf-8'));
-  await Product.deleteMany({});
-  await Product.insertMany(products.map(({ id, ...rest }) => rest));
+  await Product.deleteMany({ sellerId: null });
+  await Product.insertMany(products.map(({ id, ...rest }) => ({ ...rest, sellerName: 'Dainik Official', approved: true })));
 
   console.log('Seeded categories, settings, and', products.length, 'products into MongoDB Atlas.');
   process.exit(0);

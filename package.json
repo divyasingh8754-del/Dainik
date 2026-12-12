@@ -1,15 +1,13 @@
 {
-  "name": "dainik-ecommerce-fullstack",
+  "name": "dainik-multisite-marketplace",
   "private": true,
-  "version": "2.4.0",
+  "version": "3.0.0",
   "scripts": {
-    "install:all": "npm --prefix server install && npm --prefix client install && npm --prefix admin install",
-    "dev:server": "npm --prefix server run dev",
-    "dev:client": "npm --prefix client run dev",
-    "dev:admin": "npm --prefix admin run dev",
+    "install:all": "npm --prefix server install --include=dev && npm --prefix client install --include=dev && npm --prefix admin install --include=dev && npm --prefix seller install --include=dev",
     "build:client": "npm --prefix client run build",
     "build:admin": "npm --prefix admin run build",
-    "build": "npm run build:client && npm run build:admin",
+    "build:seller": "npm --prefix seller run build",
+    "build": "npm run build:client && npm run build:admin && npm run build:seller",
     "start": "npm --prefix server start"
   }
 }

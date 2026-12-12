@@ -1,46 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Eye, Heart, Search, ShoppingBag, Truck, Headphones, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { Eye, Heart, Search, ShoppingBag, Star, Truck, Headphones, RotateCcw, ShieldCheck, X } from 'lucide-react';
 
-interface Product {
-  id: string;
-  title: string;
-  price: number;
-  oldPrice: number | null;
-  category: string;
-  section: string;
-  badge: string | null;
-  badgeType: string | null;
-  stock: number;
-  description: string;
-  img: string;
-}
-
-interface HeroSlide {
-  kicker: string;
-  title: string;
-  cta: string;
-  img: string;
-}
-
-interface Settings {
-  storeName: string;
-  storeTagline: string;
-  promoText: string;
-  promoEnabled: boolean;
-  phone: string;
-  email: string;
-  freeShippingAbove: number;
-  shippingCharge: number;
-  heroSlides: HeroSlide[];
-}
-
-interface CartItem {
-  product: Product;
-  qty: number;
-  size: string;
-}
-
+const API = import.meta.env.VITE_API_URL || '';
 const formatINR = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+
+interface Review { reviewerName: string; rating: number; comment: string; createdAt?: string; }
+interface Product {
+  id: string; title: string; price: number; oldPrice: number | null;
+  category: string; section: string; badge: string | null; badgeType: string | null;
+  stock: number; description: string; img: string; sellerName?: string;
+  rating?: number; reviewCount?: number; reviews?: Review[];
+}
+interface HeroSlide { kicker: string; title: string; cta: string; img: string; }
+interface Settings {
+  storeName: string; storeTagline: string; promoText: string; promoEnabled: boolean;
+  phone: string; email: string; freeShippingAbove: number; shippingCharge: number; heroSlides: HeroSlide[];
+}
+interface CartItem { product: Product; qty: number; size: string; }
 
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -49,38 +25,42 @@ export default function App() {
   const [filter, setFilter] = useState('all');
   const [slide, setSlide] = useState(0);
   const [showPromo, setShowPromo] = useState(true);
-
-  const [cart, setCart] = useState<CartItem[]>(() => JSON.parse(localStorage.getItem('dainik_cart_v2') || '[]'));
-  const [wishlist, setWishlist] = useState<string[]>(() => JSON.parse(localStorage.getItem('dainik_wish_v2') || '[]'));
+  const [cart, setCart] = useState<CartItem[]>(() => JSON.parse(localStorage.getItem('dainik_cart_v4') || '[]'));
+  const [wishlist, setWishlist] = useState<string[]>(() => JSON.parse(localStorage.getItem('dainik_wish_v4') || '[]'));
   const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [quickView, setQuickView] = useState<Product | null>(null);
   const [selectedSize, setSelectedSize] = useState('M');
-
   const [custName, setCustName] = useState('');
   const [custPhone, setCustPhone] = useState('');
   const [custAddr, setCustAddr] = useState('');
+  const [revName, setRevName] = useState('');
+  const [revRating, setRevRating] = useState(5);
+  const [revComment, setRevComment] = useState('');
   const [newsEmail, setNewsEmail] = useState('');
   const [newsMsg, setNewsMsg] = useState('');
   const [toast, setToast] = useState('');
 
   const notify = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2600); };
 
+  async function loadCatalog() {
+    const [s, c, p] = await Promise.all([
+      fetch(`${API}/api/settings`).then(r => r.json()),
+      fetch(`${API}/api/categories`).then(r => r.json()),
+      fetch(`${API}/api/products`).then(r => r.json())
+    ]);
+    setSettings(s);
+    setCategories(['all', ...c]);
+    setProducts(p);
+  }
+
   useEffect(() => {
-    Promise.all([
-      fetch('/api/settings').then(r => r.json()),
-      fetch('/api/categories').then(r => r.json()),
-      fetch('/api/products').then(r => r.json())
-    ]).then(([s, c, p]) => {
-      setSettings(s);
-      setCategories(['all', ...c]);
-      setProducts(p);
-    }).catch(() => notify('Unable to connect to API server'));
+    loadCatalog().catch(() => notify('Unable to connect to API server'));
   }, []);
 
-  useEffect(() => { localStorage.setItem('dainik_cart_v2', JSON.stringify(cart)); }, [cart]);
-  useEffect(() => { localStorage.setItem('dainik_wish_v2', JSON.stringify(wishlist)); }, [wishlist]);
+  useEffect(() => { localStorage.setItem('dainik_cart_v4', JSON.stringify(cart)); }, [cart]);
+  useEffect(() => { localStorage.setItem('dainik_wish_v4', JSON.stringify(wishlist)); }, [wishlist]);
 
   useEffect(() => {
     const len = settings?.heroSlides?.length || 1;
@@ -91,83 +71,82 @@ export default function App() {
   const addToCart = (product: Product, size = 'M') => {
     setCart(prev => {
       const idx = prev.findIndex(i => i.product.id === product.id && i.size === size);
-      if (idx > -1) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
-        return next;
-      }
+      if (idx > -1) { const next = [...prev]; next[idx] = { ...next[idx], qty: next[idx].qty + 1 }; return next; }
       return [...prev, { product, qty: 1, size }];
     });
     notify(`Added ${product.title} to cart`);
   };
-
   const updateQty = (id: string, size: string, delta: number) => {
     setCart(prev => prev.map(i => i.product.id === id && i.size === size ? { ...i, qty: i.qty + delta } : i).filter(i => i.qty > 0));
   };
-
-  const toggleWish = (id: string) => {
-    setWishlist(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-  };
+  const toggleWish = (id: string) => setWishlist(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
   const subtotal = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
   const count = cart.reduce((s, i) => s + i.qty, 0);
-  const filtered = filter === 'all' ? products : products.filter(p => p.category === filter);
-  const bestSellers = products.filter(p => p.section === 'bestseller');
+
+  // Keep highest-reviewed products at the front within every category
+  const sortedProducts = [...products].sort((a, b) => ((b.rating || 0) - (a.rating || 0)) || ((b.reviewCount || 0) - (a.reviewCount || 0)));
+  const filtered = filter === 'all' ? sortedProducts : sortedProducts.filter(p => p.category === filter);
+  const bestSellers = sortedProducts.filter(p => p.section === 'bestseller');
   const activeSlide = settings?.heroSlides?.[slide] || settings?.heroSlides?.[0];
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
-    if (!cart.length) return;
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        items: cart.map(i => ({ id: i.product.id, qty: i.qty, size: i.size })),
-        customerName: custName, customerPhone: custPhone, customerAddress: custAddr
-      })
+    const res = await fetch(`${API}/api/orders`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: cart.map(i => ({ id: i.product.id, qty: i.qty, size: i.size })), customerName: custName, customerPhone: custPhone, customerAddress: custAddr })
     });
     const data = await res.json();
     if (res.ok) {
       setCart([]); setCartOpen(false); setCustName(''); setCustPhone(''); setCustAddr('');
       notify(`Order ${data.orderId} confirmed! Total ${formatINR(data.total)}`);
-    } else {
-      notify(data.error || 'Checkout failed');
-    }
+    } else notify(data.error || 'Checkout failed');
+  }
+
+  async function handleReviewSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!quickView) return;
+    const res = await fetch(`${API}/api/products/${quickView.id}/reviews`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reviewerName: revName, rating: revRating, comment: revComment })
+    });
+    const updated = await res.json();
+    if (res.ok) {
+      setQuickView(updated);
+      setProducts(prev => prev.map(p => p.id === updated.id ? updated : p));
+      setRevName(''); setRevRating(5); setRevComment('');
+      notify('Review submitted! Thank you.');
+    } else notify(updated.error || 'Failed to submit review');
   }
 
   async function handleNewsletter(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch('/api/newsletter', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: newsEmail })
-    });
+    const res = await fetch(`${API}/api/newsletter`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: newsEmail }) });
     const data = await res.json();
     setNewsMsg(data.message || data.error);
     if (res.ok) setNewsEmail('');
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-white text-[#222]">
       {settings?.promoEnabled && showPromo && (
         <div className="bg-[#e91e63] text-white text-xs text-center py-2 px-4 relative">
           {settings.promoText}
           <button onClick={() => setShowPromo(false)} className="absolute right-4 top-1/2 -translate-y-1/2"><X className="w-3.5 h-3.5" /></button>
         </div>
       )}
-
       <div className="bg-[#f6f6f8] text-neutral-500 text-xs py-2 border-b border-neutral-200">
         <div className="max-w-7xl mx-auto px-4 flex justify-between items-center">
           <span>{settings?.phone || '+91 8858115318'} &nbsp;|&nbsp; {settings?.email || 'contact@dainik.in'}</span>
           <span>Free shipping above <strong>{formatINR(settings?.freeShippingAbove || 2000)}</strong></span>
         </div>
       </div>
-
       <header className="sticky top-0 z-40 bg-white border-b border-neutral-200">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <a href="#" className="text-2xl font-bold tracking-tight">{settings?.storeName || 'Dainik'}</a>
           <nav className="hidden md:flex items-center gap-7 text-sm">
             <a href="#" className="hover:text-[#56cfe1]">Home</a>
-            <a href="#trending" className="hover:text-[#56cfe1]">Shop</a>
+            <a href="#trending" className="hover:text-[#56cfe1]">Top Rated</a>
             <a href="#bestseller" className="hover:text-[#56cfe1]">Best Sellers</a>
           </nav>
           <div className="flex items-center gap-4">
@@ -180,7 +159,7 @@ export default function App() {
 
       {activeSlide && (
         <section className="bg-gradient-to-r from-[#e8f4f5] to-[#c8eaee]">
-          <div className="max-w-7xl mx-auto px-6 py-12 flex flex-col md:flex-row items-center justify-between gap-8 min-h-[430px]">
+          <div className="max-w-7xl mx-auto px-6 py-12 flex flex-col md:flex-row items-center justify-between gap-8 min-h-[420px]">
             <div className="max-w-lg text-center md:text-left">
               <p className="text-xs font-semibold tracking-[0.2em] uppercase mb-2">{activeSlide.kicker}</p>
               <h1 className="text-4xl md:text-6xl font-bold leading-tight mb-6">{activeSlide.title}</h1>
@@ -192,12 +171,11 @@ export default function App() {
       )}
 
       <section id="trending" className="max-w-7xl mx-auto px-4 py-14 w-full">
-        <h2 className="text-xl font-semibold tracking-wider text-center mb-6">TRENDING</h2>
+        <h2 className="text-xl font-semibold tracking-wider text-center mb-2">TOP RATED BY CATEGORY</h2>
+        <p className="text-xs text-neutral-500 text-center mb-6">Highest-reviewed products automatically appear first</p>
         <div className="flex justify-center flex-wrap gap-2 mb-8">
           {categories.map(c => (
-            <button key={c} onClick={() => setFilter(c)} className={`px-4 py-1.5 rounded-full text-xs capitalize border ${filter === c ? 'border-black bg-white text-black font-medium' : 'border-transparent bg-[#f6f6f8] text-neutral-500'}`}>
-              {c}
-            </button>
+            <button key={c} onClick={() => setFilter(c)} className={`px-4 py-1.5 rounded-full text-xs capitalize border ${filter === c ? 'border-black bg-white text-black font-medium' : 'border-transparent bg-[#f6f6f8] text-neutral-500'}`}>{c}</button>
           ))}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -214,7 +192,14 @@ export default function App() {
               </div>
               <div className="pt-3">
                 <h3 className="text-sm font-medium cursor-pointer" onClick={() => setQuickView(p)}>{p.title}</h3>
-                <p className="text-sm text-neutral-500">{p.oldPrice && <span className="line-through mr-2">{formatINR(p.oldPrice)}</span>}<span className={p.oldPrice ? 'text-[#e91e63] font-semibold' : ''}>{formatINR(p.price)}</span></p>
+                <div className="flex items-center gap-1 text-[11px] text-neutral-600 mt-0.5">
+                  <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                  <span className="font-medium">{(p.rating || 0).toFixed(1)}</span>
+                  <span className="text-neutral-400">({p.reviewCount || 0})</span>
+                  <span className="text-neutral-300 mx-1">&middot;</span>
+                  <span className="text-neutral-400 truncate">{p.sellerName || 'Dainik Official'}</span>
+                </div>
+                <p className="text-sm text-neutral-600 mt-0.5">{p.oldPrice && <span className="line-through mr-2">{formatINR(p.oldPrice)}</span>}<span className={p.oldPrice ? 'text-[#e91e63] font-semibold' : ''}>{formatINR(p.price)}</span></p>
               </div>
             </article>
           ))}
@@ -310,16 +295,50 @@ export default function App() {
       {quickView && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40" onClick={() => setQuickView(null)} />
-          <div className="relative bg-white w-full max-w-2xl p-6 grid grid-cols-1 md:grid-cols-2 gap-6 shadow-xl">
+          <div className="relative bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6 shadow-xl">
             <button onClick={() => setQuickView(null)} className="absolute top-3 right-3"><X className="w-5 h-5" /></button>
-            <img src={quickView.img} alt={quickView.title} className="w-full h-80 object-cover" />
-            <div className="flex flex-col justify-center">
-              <p className="text-xs uppercase text-neutral-500">{quickView.category}</p>
-              <h2 className="text-xl font-bold mt-1">{quickView.title}</h2>
-              <p className="text-xs text-neutral-500 mt-1">{quickView.description}</p>
-              <p className="text-lg font-semibold mt-3 mb-4">{formatINR(quickView.price)}</p>
-              <div className="flex gap-2 mb-4">{['S', 'M', 'L', 'XL'].map(s => <button key={s} onClick={() => setSelectedSize(s)} className={`px-3 py-1 border text-xs ${selectedSize === s ? 'bg-black text-white' : ''}`}>{s}</button>)}</div>
-              <button onClick={() => { addToCart(quickView, selectedSize); setQuickView(null); setCartOpen(true); }} className="w-full bg-[#222] text-white py-2.5 rounded-full text-sm">Add to Cart</button>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <img src={quickView.img} alt={quickView.title} className="w-full h-80 object-cover rounded" />
+              <div className="flex flex-col justify-center">
+                <p className="text-xs uppercase text-neutral-500">{quickView.category} &middot; {quickView.sellerName || 'Dainik Official'}</p>
+                <h2 className="text-xl font-bold mt-1">{quickView.title}</h2>
+                <div className="flex items-center gap-1 text-xs mt-1">
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
+                  <strong>{(quickView.rating || 0).toFixed(1)}</strong>
+                  <span className="text-neutral-500">({quickView.reviewCount || 0} reviews)</span>
+                </div>
+                <p className="text-xs text-neutral-600 mt-2">{quickView.description}</p>
+                <p className="text-lg font-semibold mt-3 mb-4">{formatINR(quickView.price)}</p>
+                <div className="flex gap-2 mb-4">{['S', 'M', 'L', 'XL'].map(s => <button key={s} onClick={() => setSelectedSize(s)} className={`px-3 py-1 border text-xs ${selectedSize === s ? 'bg-black text-white' : ''}`}>{s}</button>)}</div>
+                <button onClick={() => { addToCart(quickView, selectedSize); setQuickView(null); setCartOpen(true); }} className="w-full bg-[#222] text-white py-2.5 rounded-full text-sm">Add to Cart</button>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t grid grid-cols-1 md:grid-cols-2 gap-6">
+              <form onSubmit={handleReviewSubmit} className="space-y-2 text-sm">
+                <h3 className="font-semibold">Write a Review</h3>
+                <input required placeholder="Your Name" value={revName} onChange={e => setRevName(e.target.value)} className="w-full border rounded px-3 py-1.5 text-xs" />
+                <select value={revRating} onChange={e => setRevRating(Number(e.target.value))} className="w-full border rounded px-3 py-1.5 text-xs bg-white">
+                  <option value={5}>5 Stars — Excellent</option>
+                  <option value={4}>4 Stars — Good</option>
+                  <option value={3}>3 Stars — Average</option>
+                  <option value={2}>2 Stars — Poor</option>
+                  <option value={1}>1 Star — Very Poor</option>
+                </select>
+                <textarea required placeholder="Share your experience..." value={revComment} onChange={e => setRevComment(e.target.value)} className="w-full border rounded px-3 py-1.5 text-xs" rows={2} />
+                <button type="submit" className="bg-black text-white text-xs px-4 py-2 rounded-full">Submit Review</button>
+              </form>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                <h3 className="font-semibold text-sm">Customer Reviews</h3>
+                {(!quickView.reviews || quickView.reviews.length === 0) ? (
+                  <p className="text-xs text-neutral-400">No reviews yet. Be the first to review!</p>
+                ) : quickView.reviews.map((r, i) => (
+                  <div key={i} className="border rounded p-2 text-xs">
+                    <div className="flex justify-between"><strong>{r.reviewerName}</strong><span className="text-amber-600">{'★'.repeat(r.rating)}</span></div>
+                    <p className="text-neutral-600 mt-1">{r.comment}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

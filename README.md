@@ -1,31 +1,36 @@
-# Dainik Dynamic E-Commerce (Secured — GitHub + Render + MongoDB Atlas)
+# Dainik Multi-Site Marketplace (Storefront + Admin + Seller + API)
 
 Built by **Abhigraphics & IT** | Contact: **8858115318**
 
-Single-service full-stack deployment:
-- **Customer Storefront:** `/`
-- **Admin Portal (OTP Protected):** `/admin`
-- **API Health Check:** `/api/health`
+Separate websites like **Amazon / Flipkart**, all powered by **one MongoDB Atlas database** and **one Express API**:
 
-## Deploy on Render (1 Web Service)
-1. Push this repository to **GitHub**.
-2. Create a **Web Service** on Render connected to the repo.
-3. Configure:
-   - **Root Directory:** *(leave blank)*
-   - **Build Command:** `npm run install:all && npm run build`
-   - **Start Command:** `npm start`
-4. Add **Environment Variables** in Render Dashboard:
-   - `NODE_ENV` = `production`
-   - `MONGO_URI` = your MongoDB Atlas connection string
-   - `JWT_SECRET` = long random string (min 24 chars)
-   - `ADMIN_EMAIL` = your Gmail address
-   - `EMAIL_APP_PASSWORD` = 16-char Gmail App Password
-5. After the first deploy, seed the sample products once by running `npm --prefix server run seed` locally (with `MONGO_URI` in `server/.env`).
+| Site | Purpose | Render Type | Root Directory |
+| :--- | :--- | :--- | :--- |
+| **API (`server/`)** | Central secured API + MongoDB Atlas | Web Service | `server` |
+| **Storefront (`client/`)** | Customer shopping site | Static Site | `client` |
+| **Admin Portal (`admin/`)** | Platform owner control panel (OTP) | Static Site | `admin` |
+| **Seller Central (`seller/`)** | Vendor registration, products & orders | Static Site | `seller` |
 
-## Security Features Included
-- Helmet security headers (CSP configured for Unsplash images & Google Fonts)
-- Rate limiting on `/api/`, OTP endpoints (5/15m), and order/newsletter endpoints (20/15m)
-- Strict CORS allowlist
-- Required `MONGO_URI` and `JWT_SECRET` (min 24 chars in production)
-- Safe field picking, input validation, regex-escaped search, allowlisted order statuses
-- `crypto.randomInt` for OTP and Order IDs, global error handler
+## Dynamic Store Control (From Admin)
+Everything on the storefront updates live from MongoDB Atlas:
+- Store name, tagline, phone, email, footer copyright
+- Promo banner text & ON/OFF toggle
+- Free shipping threshold & shipping charge
+- Hero carousel slides (add/edit/delete)
+- Categories & Products (from Admin or approved Sellers)
+- Seller approval & suspension
+- Order statuses & Newsletter subscribers
+
+## Environment Variables
+### For API (`server`) Web Service
+- `NODE_ENV` = `production`
+- `MONGO_URI` = your MongoDB Atlas URI
+- `JWT_SECRET` = random string (min 24 chars)
+- `ADMIN_EMAIL` = your Gmail address
+- `EMAIL_APP_PASSWORD` = 16-char Gmail App Password
+- `CLIENT_URL` = live storefront URL (e.g. `https://dainik.onrender.com`)
+- `ADMIN_URL` = live admin URL (e.g. `https://dainik-admin.onrender.com`)
+- `SELLER_URL` = live seller URL (e.g. `https://dainik-seller.onrender.com`)
+
+### For Static Sites (`client`, `admin`, `seller`)
+- `VITE_API_URL` = live API URL (e.g. `https://dainik-api.onrender.com`)
