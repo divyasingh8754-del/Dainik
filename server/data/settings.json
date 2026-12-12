@@ -1,0 +1,30 @@
+{
+  "storeName": "Dainik",
+  "storeTagline": "Everyday fashion & lifestyle essentials priced in Indian Rupees (₹).",
+  "promoText": "Today deal sale off 70%. Free shipping on orders over ₹2,000!",
+  "promoEnabled": true,
+  "phone": "+91 8858115318",
+  "email": "contact@dainik.in",
+  "freeShippingAbove": 2000,
+  "shippingCharge": 99,
+  "heroSlides": [
+    {
+      "kicker": "DAINIK SALE",
+      "title": "Save up to 70%",
+      "cta": "Explore Now",
+      "img": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=80"
+    },
+    {
+      "kicker": "NEW ARRIVALS 2026",
+      "title": "Minimal Streetwear",
+      "cta": "Shop Collection",
+      "img": "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=80"
+    },
+    {
+      "kicker": "LIMITED EDITION",
+      "title": "Curated Watches",
+      "cta": "View Watches",
+      "img": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80"
+    }
+  ]
+}
