@@ -43,12 +43,15 @@ app.set('trust proxy', 1);
 const allowedOrigins = [
   process.env.CLIENT_URL,
   process.env.ADMIN_URL,
+  process.env.RENDER_EXTERNAL_URL,
+  'https://dainik.onrender.com',
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:5000'
 ].filter(Boolean);
 
-app.use(cors({
+// Apply CORS only to /api routes so same-origin static assets (JS/CSS) are never blocked
+app.use('/api', cors({
   origin: (origin, callback) => {
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
     return callback(new Error('Not allowed by CORS'));
